@@ -13,6 +13,10 @@ public record AnalysisResponse(
         Long qualityCaseId,
         AnalysisStatus status,
         String errorMessage,
+        // COMPLETED일 때만 값이 있다. AI 추정이며 확정 원인은 담당자가 resolve로 기록한다
+        List<String> aiRootCauseCandidates,
+        List<String> aiCheckItems,
+        String aiSummary,
         LocalDateTime createdAt,
         List<Candidate> candidates
 ) {
@@ -38,6 +42,7 @@ public record AnalysisResponse(
 
     public static AnalysisResponse from(Analysis analysis, List<AnalysisCandidate> candidates) {
         return new AnalysisResponse(analysis.getId(), analysis.getQualityCase().getId(), analysis.getAnalysisStatus(),
-                analysis.getErrorMessage(), analysis.getCreatedAt(), candidates.stream().map(Candidate::from).toList());
+                analysis.getErrorMessage(), analysis.getAiRootCauseCandidates(), analysis.getAiCheckItems(),
+                analysis.getAiSummary(), analysis.getCreatedAt(), candidates.stream().map(Candidate::from).toList());
     }
 }

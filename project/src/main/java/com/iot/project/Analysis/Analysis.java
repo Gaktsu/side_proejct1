@@ -54,6 +54,16 @@ public class Analysis {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
+    // LLM 결과 저장. ANALYZING일 때만 (처리기 외에 바꾸는 곳이 없지만 재요청 삭제와 겹친 경우를 막는다)
+    public boolean complete(List<String> rootCauseCandidates, List<String> checkItems, String summary) {
+        if (analysisStatus != AnalysisStatus.ANALYZING) return false;
+        this.aiRootCauseCandidates = rootCauseCandidates;
+        this.aiCheckItems = checkItems;
+        this.aiSummary = summary;
+        this.analysisStatus = AnalysisStatus.COMPLETED;
+        return true;
+    }
+
     public Analysis(QualityCase qualityCase) {
         this.qualityCase = qualityCase;
         this.analysisStatus = AnalysisStatus.PENDING;
