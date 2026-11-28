@@ -2,6 +2,8 @@ package com.iot.project.Analysis;
 
 import com.iot.project.QualityCase.ResolveTestData;
 import com.iot.project.embedding.EmbeddingClient;
+import com.iot.project.llm.LlmAnalysisResult;
+import com.iot.project.llm.LlmClient;
 import com.iot.project.qdrant.PointPayload;
 import com.iot.project.qdrant.QdrantClient;
 import com.iot.project.qdrant.ScoredPoint;
@@ -21,6 +23,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -40,6 +43,9 @@ class AnalysisWorkerTest {
 
     @MockitoBean
     QdrantClient qdrantClient;
+
+    @MockitoBean
+    LlmClient llmClient;
 
     private final float[] vector = new float[1024];
     private Long targetId;
@@ -145,5 +151,67 @@ class AnalysisWorkerTest {
         worker.recoverInterrupted();
 
         assertThat(analysis()).containsEntry("analysis_status", "PENDING");
+    }
+
+    @Test
+    void 기동시_LLM_분석중이던_분석은_CANDIDATES_READY로_되돌린다() {
+        jdbcTemplate.update("UPDATE analysis SET analysis_status = 'ANALYZING' WHERE id = ?", analysisId);
+
+        worker.recoverInterrupted();
+
+        assertThat(analysis()).containsEntry("analysis_status", "CANDIDATES_READY");
+    }
+
+    // ---- LLM 단계 ----
+
+    private void readyForLlm(Long candidateId) {
+        jdbcTemplate.update("UPDATE analysis SET analysis_status = 'CANDIDATES_READY' WHERE id = ?", analysisId);
+        jdbcTemplate.update("""
+                INSERT INTO analysis_candidate (analysis_id, candidate_quality_case_id, qdrant_rank, vector_score, created_at)
+                VALUES (?, ?, 1, 0.9, NOW())""", analysisId, candidateId);
+    }
+
+    @Test
+    void 후보가_준비되면_유효_후보로_LLM을_불러_결과를_저장하고_COMPLETED() {
+        Long valid = AnalysisTestData.insertCase(jdbcTemplate, "TEST-QC-W-LLM", true, 1, false);
+        readyForLlm(valid);
+        when(llmClient.analyze(anyString(), anyString())).thenReturn(
+                new LlmAnalysisResult(List.of("용접 전류 저하"), List.of("전류 로그 확인", "팁 마모 확인"), "전류 저하 가능성"));
+
+        assertThat(worker.pollOnce()).isTrue();
+
+        verify(llmClient).analyze(anyString(), contains("TEST-QC-W-LLM"));
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT analysis_status, ai_root_cause_candidates, ai_check_items, ai_summary FROM analysis WHERE id = ?", analysisId);
+        assertThat(row).containsEntry("analysis_status", "COMPLETED").containsEntry("ai_summary", "전류 저하 가능성");
+        assertThat(row.get("ai_root_cause_candidates").toString()).contains("용접 전류 저하");
+        assertThat(row.get("ai_check_items").toString()).contains("팁 마모 확인");
+    }
+
+    @Test
+    void PENDING_검색이_LLM_대기보다_먼저_처리된다() {
+        Long otherTarget = AnalysisTestData.insertCase(jdbcTemplate, "TEST-QC-W-TARGET2", false, 0, false);
+        Long ready = AnalysisTestData.insertAnalysis(jdbcTemplate, otherTarget, "CANDIDATES_READY");
+        when(qdrantClient.search(any(), anyInt())).thenReturn(List.of());
+
+        worker.pollOnce();
+
+        assertThat(analysis()).containsEntry("analysis_status", "NO_CANDIDATES");
+        assertThat(jdbcTemplate.queryForObject("SELECT analysis_status FROM analysis WHERE id = ?", String.class, ready))
+                .isEqualTo("CANDIDATES_READY");
+        verify(llmClient, never()).analyze(anyString(), anyString());
+    }
+
+    @Test
+    void LLM_실패시_FAILED이고_후보는_남는다() {
+        Long valid = AnalysisTestData.insertCase(jdbcTemplate, "TEST-QC-W-LLMFAIL", true, 1, false);
+        readyForLlm(valid);
+        when(llmClient.analyze(anyString(), anyString())).thenThrow(new IllegalStateException("Ollama 연결 실패"));
+
+        worker.pollOnce();
+
+        assertThat(analysis()).containsEntry("analysis_status", "FAILED");
+        assertThat((String) analysis().get("error_message")).contains("Ollama 연결 실패");
+        assertThat(candidates()).hasSize(1);
     }
 }

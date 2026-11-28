@@ -109,7 +109,7 @@ class AnalysisControllerTest {
 
     @Test
     void 끝난_분석이_있으면_후보까지_지우고_새로_만든다() throws Exception {
-        Long oldId = AnalysisTestData.insertAnalysis(jdbcTemplate, openId, "CANDIDATES_READY");
+        Long oldId = AnalysisTestData.insertAnalysis(jdbcTemplate, openId, "COMPLETED");
         Long candidateCaseId = AnalysisTestData.insertCase(jdbcTemplate, "TEST-QC-A-CAND", true, 1, false);
         insertCandidate(oldId, candidateCaseId, 1);
 
