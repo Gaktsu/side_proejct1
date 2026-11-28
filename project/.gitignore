@@ -47,3 +47,4 @@ quality_retrieval_benchmark_v*/
 Dockerfile
 .dockerignore
 compose.yaml
+.venv/

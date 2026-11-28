@@ -2,7 +2,7 @@
 
 평가용 앱(별도 DB·컬렉션)에 대고 실행한다. 다시 실행하면 out/id-map.json에 있는 사례·질의는 건너뛴다.
   python3 scripts/synthetic_cases/run_eval.py
-환경변수: APP_URL(기본 http://localhost:8081), QDRANT_URL(http://localhost:6333),
+환경변수: DATA_DIR(cases.json·eval.json 위치, 기본 이 폴더), APP_URL(기본 http://localhost:8081), QDRANT_URL(http://localhost:6333),
          QDRANT_COLLECTION(quality_case_vectors_eval) — 앱에 준 컬렉션과 같아야 한다
 """
 import json
@@ -13,6 +13,7 @@ from pathlib import Path
 import requests
 
 HERE = Path(__file__).parent
+DATA = Path(os.environ.get("DATA_DIR", HERE))  # 생성기 결과는 DATA_DIR=out/gen
 OUT = HERE / "out"
 ID_MAP = OUT / "id-map.json"
 APP = os.environ.get("APP_URL", "http://localhost:8081")
@@ -78,7 +79,7 @@ def load(data, queries, master, id_map):
         print(f"질의 등록 {q['queryId']} → id {id_map[q['queryId']]}")
 
 
-def wait_searchable(expected, limit_seconds=600):
+def wait_searchable(expected, limit_seconds=3600):
     """qdrantStatus=COMPLETED 뒤에도 searchable 반영은 별도 job이라 Qdrant에서 직접 센다."""
     body = {"exact": True, "filter": {"must": [{"key": "searchable", "match": {"value": True}}]}}
     deadline = time.time() + limit_seconds
@@ -131,8 +132,8 @@ def evaluate(data, queries, id_map):
 
 
 def main():
-    data = json.loads((HERE / "cases.json").read_text())
-    queries = json.loads((HERE / "eval.json").read_text())["queries"]
+    data = json.loads((DATA / "cases.json").read_text())
+    queries = json.loads((DATA / "eval.json").read_text())["queries"]
     id_map = json.loads(ID_MAP.read_text()) if ID_MAP.exists() else {}
     master = ensure_master(data)
     load(data, queries, master, id_map)
