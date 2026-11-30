@@ -10,7 +10,9 @@ import com.iot.project.QualityCase.TokenCheckUnavailableException;
 import com.iot.project.embedding.EmbeddingClient;
 import com.iot.project.embedding.EmbeddingInputTooLongException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
@@ -58,6 +60,15 @@ public class AnalysisService {
         } catch (RuntimeException e) {
             throw new TokenCheckUnavailableException(qualityCase.getId(), e);
         }
+    }
+
+    // 사례당 분석은 최대 1개(UNIQUE). 없으면 404, 삭제 여부 판단은 findById에 맡긴다
+    @Transactional(readOnly = true)
+    public AnalysisResponse findByQualityCaseId(Long qualityCaseId) {
+        Long analysisId = analysisRepository.findByQualityCaseId(qualityCaseId).map(Analysis::getId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "분석을 찾을 수 없습니다. qualityCaseId=" + qualityCaseId));
+        return findById(analysisId);
     }
 
     // 대상 사례가 삭제됐으면 404 (복구하면 다시 보인다)
