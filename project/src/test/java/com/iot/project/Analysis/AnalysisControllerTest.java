@@ -155,6 +155,18 @@ class AnalysisControllerTest {
     }
 
     @Test
+    void 사례_id로_그_사례의_분석을_조회하고_없으면_404() throws Exception {
+        mockMvc.perform(get("/api/quality-cases/{id}/analysis", openId)).andExpect(status().isNotFound());
+
+        Long analysisId = AnalysisTestData.insertAnalysis(jdbcTemplate, openId, "PENDING");
+
+        mockMvc.perform(get("/api/quality-cases/{id}/analysis", openId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(analysisId))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+    }
+
+    @Test
     void 대상_사례가_삭제되면_조회_404_복구하면_200() throws Exception {
         Long analysisId = AnalysisTestData.insertAnalysis(jdbcTemplate, openId, "NO_CANDIDATES");
         jdbcTemplate.update("UPDATE quality_case SET deleted_at = NOW() WHERE id = ?", openId);

@@ -18,6 +18,12 @@ public class AnalysisController {
         return analysisService.request(id);
     }
 
+    // 화면용: 사례 상세에서 그 사례의 분석(최대 1개)을 찾는다. 없으면 404
+    @GetMapping("/quality-cases/{id}/analysis")
+    public AnalysisResponse findByQualityCase(@PathVariable Long id) {
+        return analysisService.findByQualityCaseId(id);
+    }
+
     @GetMapping("/analyses/{analysisId}")
     public AnalysisResponse findById(@PathVariable Long analysisId) {
         return analysisService.findById(analysisId);
