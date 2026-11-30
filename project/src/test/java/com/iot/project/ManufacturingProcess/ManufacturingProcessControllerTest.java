@@ -1,5 +1,6 @@
 package com.iot.project.ManufacturingProcess;
 
+import org.springframework.security.test.context.support.WithMockUser;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+// 기존 테스트는 최종 담당자로 실행 (역할별 인가는 SecurityTest)
+@WithMockUser(username = "approver1", roles = "APPROVER")
 class ManufacturingProcessControllerTest {
 
     @Autowired

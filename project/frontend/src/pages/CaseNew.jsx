@@ -16,6 +16,7 @@ export default function CaseNew() {
   const [equipments, setEquipments] = useState([])
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [drafting, setDrafting] = useState(false)
 
   useEffect(() => {
     Promise.all([api.get('/products'), api.get('/processes')])
@@ -29,6 +30,25 @@ export default function CaseNew() {
   }, [form.processId])
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value, ...(key === 'processId' ? { equipmentId: '' } : {}) }))
+
+  // 시연용: Claude가 과거 해결 사례 하나를 소재로 새 문제를 써서 입력란을 채운다 (저장은 등록 버튼으로)
+  const fillSample = async () => {
+    setDrafting(true)
+    setError(null)
+    try {
+      const d = await api.post('/quality-cases/sample-draft')
+      const str = (v) => (v == null ? '' : String(v))
+      setForm({
+        productId: str(d.productId), processId: str(d.processId), equipmentId: str(d.equipmentId), lotNo: d.lotNo,
+        occurredAt: d.occurredAt.slice(0, 16), defectType: d.defectType, productionQuantity: str(d.productionQuantity),
+        defectQuantity: str(d.defectQuantity), title: d.title, problemDescription: d.problemDescription,
+      })
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setDrafting(false)
+    }
+  }
 
   const submit = async (e) => {
     e.preventDefault()
@@ -52,7 +72,12 @@ export default function CaseNew() {
 
   return (
     <section>
-      <h2>신규 품질문제 등록</h2>
+      <div className="toolbar">
+        <h2>신규 품질문제 등록</h2>
+        <button type="button" className="secondary" onClick={fillSample} disabled={drafting}>
+          {drafting ? '작성 중… (수 초)' : '테스트 사례 자동 작성 (Claude)'}
+        </button>
+      </div>
       <form className="grid-form" onSubmit={submit}>
         <label>제품
           <select required value={form.productId} onChange={set('productId')}>

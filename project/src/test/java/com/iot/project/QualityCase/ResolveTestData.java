@@ -49,6 +49,7 @@ public final class ResolveTestData {
         jdbc.update("DELETE v FROM search_visibility_job v JOIN quality_case q ON v.quality_case_id = q.id WHERE q.case_code LIKE 'TEST-%'");
         jdbc.update("DELETE j FROM indexing_job j JOIN quality_case q ON j.quality_case_id = q.id WHERE q.case_code LIKE 'TEST-%'");
         jdbc.update("DELETE r FROM quality_case_revision r JOIN quality_case q ON r.quality_case_id = q.id WHERE q.case_code LIKE 'TEST-%'");
+        jdbc.update("DELETE r FROM change_request r JOIN quality_case q ON r.quality_case_id = q.id WHERE q.case_code LIKE 'TEST-%'");
         jdbc.update("DELETE FROM quality_case WHERE case_code LIKE 'TEST-%'");
         jdbc.update("DELETE FROM manufacturing_process WHERE process_code LIKE 'TEST-%'");
         jdbc.update("DELETE FROM product WHERE product_code LIKE 'TEST-%'");

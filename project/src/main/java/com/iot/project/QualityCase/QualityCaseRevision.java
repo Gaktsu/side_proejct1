@@ -76,12 +76,17 @@ public class QualityCaseRevision {
     @Column(columnDefinition = "TEXT")
     private String resultSummary;
 
+    // 이 버전을 대체한(수정·해결 취소한) 로그인 ID. 로그인 도입(V5) 전 이력과 내부 호출은 NULL
+    @Column(length = 50)
+    private String changedBy;
+
     // 이 버전이 대체된 시각
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
     // 수정 직전의 사례 값을 그대로 복사한다
-    public QualityCaseRevision(QualityCase qualityCase) {
+    public QualityCaseRevision(QualityCase qualityCase, String changedBy) {
+        this.changedBy = changedBy;
         this.qualityCase = qualityCase;
         this.version = qualityCase.getSourceVersion();
         this.product = qualityCase.getProduct();

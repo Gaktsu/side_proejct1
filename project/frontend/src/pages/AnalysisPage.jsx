@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api } from '../api.js'
+import { api, formatDate, isApprover } from '../api.js'
 
 const IN_PROGRESS = ['PENDING', 'SEARCHING', 'CANDIDATES_READY', 'ANALYZING']
 const STATUS_TEXT = {
@@ -18,13 +18,18 @@ export default function AnalysisPage() {
   const [analysis, setAnalysis] = useState(undefined) // undefined: 로딩, null: 분석 없음
   const [form, setForm] = useState({ rootCause: '', correctiveAction: '', resultSummary: '' })
   const [error, setError] = useState(null)
+  const [requests, setRequests] = useState([]) // 이 사례의 해결 승인 요청 (최신순)
+  const approver = isApprover()
 
   const loadAnalysis = () => api.get(`/quality-cases/${id}/analysis`)
     .then(setAnalysis, (e) => (e.status === 404 ? setAnalysis(null) : setError(e.message)))
 
+  const loadRequests = () => api.get(`/change-requests?qualityCaseId=${id}`).then(setRequests, (e) => setError(e.message))
+
   useEffect(() => {
     api.get(`/quality-cases/${id}`).then(setTarget, (e) => setError(e.message))
     loadAnalysis()
+    loadRequests()
   }, [id])
 
   useEffect(() => {
@@ -39,11 +44,18 @@ export default function AnalysisPage() {
     loadAnalysis()
   }
 
+  // 담당자는 바로 해결 확정, 팀원은 승인 요청 (ADR 0002)
   const resolve = async (e) => {
     e.preventDefault()
+    const body = { ...form, resultSummary: form.resultSummary || null }
     try {
-      await api.post(`/quality-cases/${id}/resolve`, { ...form, resultSummary: form.resultSummary || null })
-      navigate(`/cases/${id}`)
+      if (approver) {
+        await api.post(`/quality-cases/${id}/resolve`, body)
+        navigate(`/cases/${id}`)
+      } else {
+        await api.post(`/quality-cases/${id}/resolve-requests`, body)
+        loadRequests()
+      }
     } catch (err) {
       setError(err.message)
     }
@@ -53,6 +65,8 @@ export default function AnalysisPage() {
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const running = analysis && IN_PROGRESS.includes(analysis.status)
   const done = analysis && !running
+  const pending = requests.find((r) => r.status === 'PENDING')
+  const lastRejected = requests[0]?.status === 'REJECTED' ? requests[0] : null
 
   return (
     <section>
@@ -96,13 +110,25 @@ export default function AnalysisPage() {
 
         <div className="panel human">
           <h3>담당자 영역</h3>
-          {target.status === 'OPEN' ? (
+          {target.status === 'OPEN' && pending ? (
+            <div>
+              <p className="status">승인 대기 중 <span className="muted">({pending.requestedBy} · {formatDate(pending.createdAt)})</span></p>
+              <dl className="info">
+                <dt>최종 원인</dt><dd className="pre">{pending.payload.rootCause}</dd>
+                <dt>조치 내용</dt><dd className="pre">{pending.payload.correctiveAction}</dd>
+                <dt>처리 결과</dt><dd className="pre">{pending.payload.resultSummary ?? '-'}</dd>
+              </dl>
+              {approver && <p><Link to="/approvals">승인 요청 화면에서 처리</Link></p>}
+            </div>
+          ) : target.status === 'OPEN' ? (
             <form className="stack-form" onSubmit={resolve}>
+              {lastRejected && <p className="error small-text">이전 요청이 반려됨 ({lastRejected.decidedBy}): {lastRejected.rejectReason}</p>}
               <label>최종 원인<textarea required rows={3} value={form.rootCause} onChange={set('rootCause')} /></label>
               <label>조치 내용<textarea required rows={3} value={form.correctiveAction} onChange={set('correctiveAction')} /></label>
               <label>처리 결과<textarea rows={2} value={form.resultSummary} onChange={set('resultSummary')} /></label>
-              <button>해결 사례 확정</button>
-              <p className="muted">확정하면 이 사례가 과거 사례로 저장되어 이후 검색에 쓰입니다.</p>
+              <button>{approver ? '해결 사례 확정' : '최종 담당자에게 승인 요청'}</button>
+              <p className="muted">{approver ? '확정하면 이 사례가 과거 사례로 저장되어 이후 검색에 쓰입니다.'
+                : '최종 담당자가 승인하면 해결 사례로 확정됩니다.'}</p>
             </form>
           ) : (
             <dl className="info">

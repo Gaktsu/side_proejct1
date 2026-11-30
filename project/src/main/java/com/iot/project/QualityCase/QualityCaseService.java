@@ -1,5 +1,6 @@
 package com.iot.project.QualityCase;
 
+import com.iot.project.common.CurrentUser;
 import com.iot.project.Equipment.Equipment;
 import com.iot.project.Equipment.EquipmentNotFoundException;
 import com.iot.project.Equipment.EquipmentRepository;
@@ -105,10 +106,11 @@ public class QualityCaseService {
             return QualityCaseResponse.from(qualityCase);
         }
 
+        CurrentUser.requireApprover("해결된 품질사례 수정");
         if (isNullOrBlank(request.rootCause()) || isNullOrBlank(request.correctiveAction())) {
             throw new InvalidResolutionFieldsException("해결된 품질사례를 수정할 때는 원인과 조치가 필요합니다. id=" + id);
         }
-        revisionRepository.save(new QualityCaseRevision(qualityCase));
+        revisionRepository.save(new QualityCaseRevision(qualityCase, CurrentUser.username()));
         qualityCase.revise(product, process, equipment, request.lotNo(), request.title(),
                 request.problemDescription(), request.defectType(), request.productionQuantity(),
                 request.defectQuantity(), request.occurredAt(),
@@ -156,7 +158,7 @@ public class QualityCaseService {
         if (qualityCase.getStatus() != CaseStatus.RESOLVED) {
             throw new QualityCaseNotResolvedException(id);
         }
-        revisionRepository.save(new QualityCaseRevision(qualityCase));
+        revisionRepository.save(new QualityCaseRevision(qualityCase, CurrentUser.username()));
         qualityCase.reopen();
         visibilityJobRepository.save(new SearchVisibilityJob(qualityCase));
         return QualityCaseResponse.from(qualityCase);
