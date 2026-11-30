@@ -10,6 +10,12 @@ import java.util.Optional;
 
 public interface QualityCaseRepository extends JpaRepository<QualityCase, Long> {
 
+    // 시연용 테스트 사례 작성의 소재: 아무 해결 사례 하나
+    // ponytail: ORDER BY RAND()는 전체 정렬, 사례가 수십만 건이 되면 id 범위 무작위로
+    @Query(value = "SELECT id FROM quality_case WHERE status = 'RESOLVED' AND deleted_at IS NULL ORDER BY RAND() LIMIT 1",
+            nativeQuery = true)
+    Optional<Long> findRandomResolvedId();
+
     // 삭제된 사례는 restore 외의 API에서 없는 것으로 다룬다 (404)
     Optional<QualityCase> findByIdAndDeletedAtIsNull(Long id);
 

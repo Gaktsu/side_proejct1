@@ -17,6 +17,7 @@ public record QualityCaseRevisionResponse(
         String rootCause,
         String correctiveAction,
         String resultSummary,
+        String changedBy,
         LocalDateTime createdAt
 ) {
     public static QualityCaseRevisionResponse from(QualityCaseRevision revision) {
@@ -26,6 +27,6 @@ public record QualityCaseRevisionResponse(
                 revision.getLotNo(), revision.getTitle(), revision.getProblemDescription(), revision.getDefectType(),
                 revision.getProductionQuantity(), revision.getDefectQuantity(), revision.getOccurredAt(),
                 revision.getRootCause(), revision.getCorrectiveAction(), revision.getResultSummary(),
-                revision.getCreatedAt());
+                revision.getChangedBy(), revision.getCreatedAt());
     }
 }

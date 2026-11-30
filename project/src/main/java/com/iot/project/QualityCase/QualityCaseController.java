@@ -13,6 +13,13 @@ import java.util.List;
 public class QualityCaseController {
 
     private final QualityCaseService qualityCaseService;
+    private final SampleCaseService sampleCaseService;
+
+    // 시연용: Claude가 등록 화면 입력값을 채운다 (저장하지 않음)
+    @PostMapping("/sample-draft")
+    public SampleCaseService.Draft sampleDraft() {
+        return sampleCaseService.draft();
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

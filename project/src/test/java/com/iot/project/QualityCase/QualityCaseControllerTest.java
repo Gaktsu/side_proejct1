@@ -1,5 +1,6 @@
 package com.iot.project.QualityCase;
 
+import org.springframework.security.test.context.support.WithMockUser;
 import com.iot.project.Equipment.Equipment;
 import com.iot.project.Equipment.EquipmentRepository;
 import com.iot.project.ManufacturingProcess.ManufacturingProcess;
@@ -31,6 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+// 기존 테스트는 최종 담당자로 실행 (역할별 인가는 SecurityTest)
+@WithMockUser(username = "approver1", roles = "APPROVER")
 class QualityCaseControllerTest {
 
     @Autowired

@@ -1,5 +1,6 @@
 package com.iot.project.Product;
 
+import org.springframework.security.test.context.support.WithMockUser;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+// 기존 테스트는 최종 담당자로 실행 (역할별 인가는 SecurityTest)
+@WithMockUser(username = "approver1", roles = "APPROVER")
 class ProductControllerTest {
 
     @Autowired
