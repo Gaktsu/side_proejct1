@@ -79,7 +79,7 @@
 
 ### 2-1 · 중요
 
-- [ ] [`QualityCaseService.java:74~85`][9] `findById`·`loadResponseWithCurrentJob`, [`QualityCaseDetailResponse.java:10`][10]
+- [ ] [`QualityCaseService.java:78~90`][9] `findById`·`loadResponseWithCurrentJob`, [`QualityCaseDetailResponse.java:10`][10]
 
 **역할** — 단건 조회에만 검사 결과를 붙이고, 기존 응답 구조는 유지한다
 
@@ -139,7 +139,7 @@
 [6]: ../../src/main/java/com/iot/project/InspectionResult/InspectionResultRepository.java#L14
 [7]: ../../src/test/java/com/iot/project/InspectionResult/InspectionResultControllerTest.java#L268
 [8]: ../../src/test/java/com/iot/project/InspectionResult/InspectionResultControllerTest.java#L333
-[9]: ../../src/main/java/com/iot/project/QualityCase/QualityCaseService.java#L74-L85
+[9]: ../../src/main/java/com/iot/project/QualityCase/QualityCaseService.java#L78-L90
 [10]: ../../src/main/java/com/iot/project/QualityCase/QualityCaseDetailResponse.java#L10
 [11]: ../../src/test/java/com/iot/project/QualityCase/QualityCaseControllerTest.java#L330
 [12]: ../diagrams/23-quality-case-detail.md

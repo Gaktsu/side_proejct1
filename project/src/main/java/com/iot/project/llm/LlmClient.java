@@ -45,8 +45,8 @@ public class LlmClient {
                 "model", model,
                 "stream", false,
                 "format", RESULT_SCHEMA,
-                // 요약·정리라 낮게. num_ctx는 후보 5건(약 1,300토큰) + 출력이 들어가는 크기
-                "options", Map.of("temperature", 0.2, "num_ctx", 4096),
+                // 요약·정리라 낮게. num_ctx는 입력+출력 합계: 신규 문제 1건 + 후보 5건이 모두 상한(1,024토큰)이어도 들어가게 (평소 입력은 약 1,300토큰)
+                "options", Map.of("temperature", 0.2, "num_ctx", 8192),
                 "messages", List.of(Map.of("role", "system", "content", system),
                         Map.of("role", "user", "content", user)));
         ChatResponse response = restClient.post().uri("/api/chat").body(body).retrieve().body(ChatResponse.class);

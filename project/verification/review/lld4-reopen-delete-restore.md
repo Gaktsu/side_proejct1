@@ -12,7 +12,7 @@
 
 ### 1-1 · 필수
 
-- [ ] [`QualityCaseService.java:156`][1] `reopen`
+- [ ] [`QualityCaseService.java:159`][1] `reopen`
 
 **역할** — RESOLVED → OPEN, 원인·조치·결과 NULL, 직전 값은 revision, 버전+1, 노출 job
 
@@ -21,8 +21,8 @@
 **확인**
 
 1. 버전을 올리는 이유: 진행 중이던 인덱싱 job(옛 버전)을 처리기가 SUPERSEDED로 넘기게 하고, Qdrant의 옛 벡터가 `sourceVersion` 대조로 다시 노출되지 않게 함 (LLD 1 체크리스트 1-1과 연결)
-2. 161행 revision 저장이 162행 `reopen()`보다 먼저 → 지워지기 전 원인·조치가 이력에 남는다. 이력이 유일한 원인 기록 보존처
-3. 인덱싱 job은 만들지 않음(OPEN은 적재 대상 아님). 노출 job(163행)만 → 처리기가 false로 내린다
+2. 164행 revision 저장이 165행 `reopen()`보다 먼저 → 지워지기 전 원인·조치가 이력에 남는다. 이력이 유일한 원인 기록 보존처
+3. 인덱싱 job은 만들지 않음(OPEN은 적재 대상 아님). 노출 job(166행)만 → 처리기가 false로 내린다
 4. 재해결하면 버전이 또 올라가 새 벡터가 적재된다. 취소 전 벡터는 버전이 달라 재사용되지 않는다
 
 **잘못되면**
@@ -37,7 +37,7 @@
 
 ### 1-2 · 중요
 
-- [ ] [`QualityCaseService.java:143`][4] `restore`
+- [ ] [`QualityCaseService.java:146`][4] `restore`
 
 **역할** — `deleted_at` NULL, 상태·버전은 삭제 전 그대로, 노출 job
 
@@ -45,7 +45,7 @@
 
 **확인**
 
-1. 144행은 `getQualityCaseForUpdate`가 아니라 `findByIdForUpdate` 직접 호출 → 삭제된 사례를 읽을 수 있는 유일한 쓰기 경로. 다른 메서드는 232행 helper가 삭제된 사례를 404로 거른다
+1. 147행은 `getQualityCaseForUpdate`가 아니라 `findByIdForUpdate` 직접 호출 → 삭제된 사례를 읽을 수 있는 유일한 쓰기 경로. 다른 메서드는 240행 helper가 삭제된 사례를 404로 거른다
 2. 버전을 올리지 않음 → 삭제 중에도 올려 둔 벡터(LLD 1 체크리스트 1-1의 3번)의 `sourceVersion`이 그대로 맞아 노출 job이 true로 돌린다. 재임베딩 없음
 
 **잘못되면** — 복구해도 검색에 안 나옴(버전이 올라가면 옛 벡터가 맞지 않고 새 job도 없음)
@@ -60,7 +60,7 @@
 
 ### 2-1 · 필수
 
-- [ ] [`QualityCaseService.java:135`][8] `delete`
+- [ ] [`QualityCaseService.java:138`][8] `delete`
 
 **역할** — OPEN·RESOLVED 모두 `deleted_at` 기록(물리 삭제 아님), 상태·버전 유지, 노출 job
 
@@ -69,8 +69,8 @@
 **확인**
 
 1. 상태 변경과 노출 job이 같은 트랜잭션 → 커밋되면 반드시 Qdrant 반영 대상이 생긴다
-2. OPEN이어도 노출 job을 남김(133행 주석): RESOLVED → reopen → 삭제 순서에서, reopen의 false 반영이 아직이면 옛 포인트가 true로 남아 있을 수 있다
-3. 행 잠금(136행)으로 같은 사례의 resolve·수정과 줄 선다
+2. OPEN이어도 노출 job을 남김(136행 주석): RESOLVED → reopen → 삭제 순서에서, reopen의 false 반영이 아직이면 옛 포인트가 true로 남아 있을 수 있다
+3. 행 잠금(139행)으로 같은 사례의 resolve·수정과 줄 선다
 
 **잘못되면** — 삭제한 사례가 Qdrant에 true로 남음 → MySQL 대조(삭제 제외)가 막아 주지만 결과가 10개 미만으로 줄어든 채 고정
 
@@ -152,19 +152,19 @@
 
 - [`QualityCase.java`][21] `reopen`·`delete`·`restore`·`isDeleted`: 필드 대입
 - [`SearchVisibilityJob.java`][22]: 사례 참조 + PENDING 생성만
-- 삭제된 사례 404 처리(`getQualityCase`·`getQualityCaseForUpdate` 227~236행): 조건이 코드에 그대로 보임
+- 삭제된 사례 404 처리(`getQualityCase`·`getQualityCaseForUpdate` 235~244행): 조건이 코드에 그대로 보임
 - [`V3__soft_delete_and_search_visibility.sql`][23]: `deleted_at` 컬럼과 job 테이블 추가만, 엔티티와는 `ddl-auto=validate`가 대조
 - `QualityCaseNotDeletedException` 등 예외 클래스
 
 <!-- 링크 -->
-[1]: ../../src/main/java/com/iot/project/QualityCase/QualityCaseService.java#L156
+[1]: ../../src/main/java/com/iot/project/QualityCase/QualityCaseService.java#L159
 [2]: ../../src/test/java/com/iot/project/QualityCase/QualityCaseControllerTest.java#L267
 [3]: ../diagrams/14-quality-case-reopen.md
-[4]: ../../src/main/java/com/iot/project/QualityCase/QualityCaseService.java#L143
+[4]: ../../src/main/java/com/iot/project/QualityCase/QualityCaseService.java#L146
 [5]: ../../src/test/java/com/iot/project/QualityCase/QualityCaseControllerTest.java#L235
 [6]: ../../src/test/java/com/iot/project/QualityCase/QualityCaseControllerTest.java#L219
 [7]: ../diagrams/15-quality-case-restore.md
-[8]: ../../src/main/java/com/iot/project/QualityCase/QualityCaseService.java#L135
+[8]: ../../src/main/java/com/iot/project/QualityCase/QualityCaseService.java#L138
 [9]: ../../src/test/java/com/iot/project/QualityCase/QualityCaseControllerTest.java#L176
 [10]: ../../src/test/java/com/iot/project/QualityCase/QualityCaseControllerTest.java#L189
 [11]: ../diagrams/05-quality-case-delete.md

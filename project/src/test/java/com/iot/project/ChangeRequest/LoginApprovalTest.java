@@ -178,6 +178,21 @@ class LoginApprovalTest {
     }
 
     @Test
+    void 대기중인_요청이_있으면_담당자도_직접_해결할_수_없고_반려하면_된다() throws Exception {
+        Long requestId = requestResolveAsMember();
+
+        mockMvc.perform(json(post("/api/quality-cases/{id}/resolve", openId), RESOLVE_BODY)
+                .with(user("approver1").roles("APPROVER"))).andExpect(status().isConflict());
+        assertThat(caseRow()).containsEntry("status", "OPEN");
+
+        mockMvc.perform(json(post("/api/change-requests/{id}/reject", requestId), "{\"reason\":\"직접 해결\"}")
+                .with(user("approver1").roles("APPROVER"))).andExpect(status().isOk());
+        mockMvc.perform(json(post("/api/quality-cases/{id}/resolve", openId), RESOLVE_BODY)
+                .with(user("approver1").roles("APPROVER"))).andExpect(status().isOk());
+        assertThat(caseRow()).containsEntry("status", "RESOLVED");
+    }
+
+    @Test
     void 삭제된_사례의_요청은_목록에서_숨긴다() throws Exception {
         requestResolveAsMember();
         jdbcTemplate.update("UPDATE quality_case SET deleted_at = NOW() WHERE id = ?", openId);
