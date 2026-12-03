@@ -38,7 +38,7 @@
 
 ### 1-2 · 필수
 
-- [ ] [`CurrentUser.java:27`][4] `requireApprover` + [`QualityCaseService.java:109`][5] 호출
+- [ ] [`CurrentUser.java:27`][4] `requireApprover` + [`QualityCaseService.java:112`][5] 호출
 
 **역할** — RESOLVED 사례 수정은 APPROVER만. 인증 정보가 없는 호출(처리기 스레드 등 내부 호출)은 통과
 
@@ -47,8 +47,8 @@
 **확인**
 
 1. "인증 없음 = 내부 호출"이 성립하는 근거는 1-1의 `anyRequest().authenticated()` → HTTP로 들어온 요청은 여기까지 왔다면 반드시 인증돼 있다
-2. 109행은 OPEN 분기(99~107행)가 끝난 **뒤** → OPEN 수정은 팀원도 가능
-3. 이력 작성자 `CurrentUser.username()`(113·161행): 내부 호출이면 null → `changed_by`는 NULL 허용(V5 3행)
+2. 112행은 OPEN 분기(102~110행)가 끝난 **뒤** → OPEN 수정은 팀원도 가능
+3. 이력 작성자 `CurrentUser.username()`(116·164행): 내부 호출이면 null → `changed_by`는 NULL 허용(V5 3행)
 
 **잘못되면**
 
@@ -63,7 +63,7 @@
 
 - [ ] [`ChangeRequestService.java:53`][7] `approve`
 
-**역할** — 요청 행 잠금 → PENDING 확인 → 같은 트랜잭션에서 기존 `QualityCaseService.resolve` → APPROVED
+**역할** — 요청 행 잠금 → PENDING 확인 → APPROVED → 같은 트랜잭션에서 기존 `QualityCaseService.resolve`
 
 **LLD** — ADR 0002 2단계 "승인하면 그때 실제 변경"
 
@@ -84,7 +84,7 @@
 - [`LoginApprovalTest.팀원이_해결을_요청하고_담당자가_승인하면_그때_RESOLVED`][8]
 - [`담당자가_반려하면_사례는_그대로이고_사유가_남으며_다시_요청할_수_있다`][9] (동시 승인은 테스트 없음, 구조로 확인)
 
-**열린 질문** — 대기 중인 요청이 있어도 담당자가 `/resolve`를 직접 호출할 수 있다. 그러면 요청은 PENDING으로 남고(승인하면 409로 롤백, 반려는 가능), 이후 담당자가 해결 취소(reopen)하면 그 **옛 요청을 승인할 수 있게 되어** 예전 원인·조치로 해결된다. 직접 resolve·reopen 때 대기 요청을 정리할지, 그대로 둘지
+**해결된 질문 (2026-12-03)** — 대기 요청을 둔 채 직접 해결했다가 취소하면 옛 요청이 승인될 수 있었다 → `QualityCaseService.resolve`(178~182행)가 대기 요청이 있으면 409. `approve`는 APPROVED로 먼저 바꾼 뒤 resolve를 불러 이 검사에 걸리지 않는다(순서를 되돌리면 모든 승인이 409). 근거: `LoginApprovalTest.대기중인_요청이_있으면_담당자도_직접_해결할_수_없고_반려하면_된다`
 
 ### 2-2 · 중요
 
@@ -129,7 +129,7 @@
 [2]: ../../src/test/java/com/iot/project/ChangeRequest/LoginApprovalTest.java#L93
 [3]: ../../src/test/java/com/iot/project/ChangeRequest/LoginApprovalTest.java#L71
 [4]: ../../src/main/java/com/iot/project/common/CurrentUser.java#L27
-[5]: ../../src/main/java/com/iot/project/QualityCase/QualityCaseService.java#L109
+[5]: ../../src/main/java/com/iot/project/QualityCase/QualityCaseService.java#L112
 [6]: ../../src/test/java/com/iot/project/ChangeRequest/LoginApprovalTest.java#L106
 [7]: ../../src/main/java/com/iot/project/ChangeRequest/ChangeRequestService.java#L53
 [8]: ../../src/test/java/com/iot/project/ChangeRequest/LoginApprovalTest.java#L140
@@ -138,7 +138,7 @@
 [11]: ../../src/main/java/com/iot/project/ChangeRequest/ChangeRequestRepository.java#L14
 [12]: ../../src/main/java/com/iot/project/ChangeRequest/ChangeRequestRepository.java#L17
 [13]: ../../src/main/java/com/iot/project/ChangeRequest/ChangeRequestService.java#L67
-[14]: ../../src/test/java/com/iot/project/ChangeRequest/LoginApprovalTest.java#L181
+[14]: ../../src/test/java/com/iot/project/ChangeRequest/LoginApprovalTest.java#L196
 [15]: ../../src/main/java/com/iot/project/common/MeController.java
 [16]: ../../src/main/java/com/iot/project/ChangeRequest/ChangeRequest.java
 [17]: ../../src/main/java/com/iot/project/ChangeRequest/ChangeRequestController.java

@@ -57,5 +57,5 @@
 
 <!-- 링크 -->
 [1]: ../../src/main/java/com/iot/project/QualityCase/SampleCaseService.java#L65
-[2]: ../../src/test/java/com/iot/project/ChangeRequest/LoginApprovalTest.java#L191
+[2]: ../../src/test/java/com/iot/project/ChangeRequest/LoginApprovalTest.java#L206
 [3]: ../../src/main/java/com/iot/project/QualityCase/SampleCaseService.java#L84

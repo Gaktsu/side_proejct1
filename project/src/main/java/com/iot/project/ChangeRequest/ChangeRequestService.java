@@ -48,12 +48,12 @@ public class ChangeRequestService {
         return requests.stream().map(ChangeRequestResponse::from).toList();
     }
 
-    // 승인 = 같은 트랜잭션에서 기존 resolve 실행. resolve가 실패하면(이미 해결됨·토큰 초과 등) 롤백되어 요청은 PENDING으로 남는다
+    // 승인 = APPROVED로 바꾼 뒤(resolve가 대기 요청이 있으면 거절하므로 먼저) 같은 트랜잭션에서 기존 resolve 실행. resolve가 실패하면 롤백되어 PENDING으로 남는다
     @Transactional
     public ChangeRequestResponse approve(Long id) {
         ChangeRequest request = getPending(id);
-        qualityCaseService.resolve(request.getQualityCase().getId(), request.getPayload());
         request.approve(CurrentUser.username());
+        qualityCaseService.resolve(request.getQualityCase().getId(), request.getPayload());
         return ChangeRequestResponse.from(request);
     }
 

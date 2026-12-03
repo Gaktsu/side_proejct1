@@ -1,5 +1,7 @@
 package com.iot.project.QualityCase;
 
+import com.iot.project.ChangeRequest.ChangeRequestRepository;
+import com.iot.project.ChangeRequest.ChangeRequestStatus;
 import com.iot.project.common.CurrentUser;
 import com.iot.project.Equipment.Equipment;
 import com.iot.project.Equipment.EquipmentNotFoundException;
@@ -48,6 +50,7 @@ public class QualityCaseService {
     private final SearchVisibilityJobRepository visibilityJobRepository;
     private final QualityCaseRevisionRepository revisionRepository;
     private final InspectionResultRepository inspectionResultRepository;
+    private final ChangeRequestRepository changeRequestRepository;
     private final EmbeddingClient embeddingClient;
     private final QdrantClient qdrantClient;
 
@@ -171,6 +174,11 @@ public class QualityCaseService {
         QualityCase qualityCase = getQualityCaseForUpdate(id);
         if (qualityCase.getStatus() == CaseStatus.RESOLVED) {
             throw new QualityCaseAlreadyResolvedException(id);
+        }
+        // 대기 요청을 남긴 채 해결하면, 해결 취소 뒤 그 옛 요청이 승인되어 예전 원인으로 확정될 수 있다
+        // 승인(ChangeRequestService.approve)은 요청을 APPROVED로 바꾼 뒤 부르므로 걸리지 않는다
+        if (changeRequestRepository.existsByQualityCaseIdAndStatus(id, ChangeRequestStatus.PENDING)) {
+            throw new PendingResolveRequestException(id);
         }
         qualityCase.resolve(request.rootCause(), request.correctiveAction(), request.resultSummary());
         checkDocumentLength(qualityCase);

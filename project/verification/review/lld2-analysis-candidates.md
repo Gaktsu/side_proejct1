@@ -1,7 +1,7 @@
 # 코드 검토 체크리스트 (LLD 2 분석 요청·후보 저장)
 
 - 목적: 모든 코드를 읽지 않고, 설계 의도·데이터 흐름에 필요한 핵심 코드만 직접 확인
-- 범위: `feature/lld2-analysis`의 변경분 (main 대비 + 미커밋), 작성 2026-10-31
+- 범위: `feature/lld2-analysis`의 변경분 (main 대비 + 미커밋), 작성 2026-10-31, 행 번호·상태 설명은 LLM 단계 추가 뒤 코드에 맞춤 2026-12-03 (LLM 단계 자체는 `local-llm-analysis.md`)
 - 코드 링크를 누르면 해당 파일·행으로 이동 (행 번호는 작성 시점 기준)
 - 근거: `verification/requirements/lld2-analysis-candidates/`(`_before.md` 요구사항 ID, `_after.md` 점검 결과), `설계/LLD 정합화/LLD2 기반 설계 구체화/LLD2 설계 확정안.md`
 - 우선순위: **필수**(LLD 결정 사항 보장 여부) / **중요**(경계 상황 정합성) / **낮음**(패턴 확인)
@@ -12,7 +12,7 @@
 
 ### 1-1 · 필수
 
-- [ ] [`AnalysisService.java:31`][1] `request`
+- [ ] [`AnalysisService.java:33`][1] `request`
 
 **역할** — 분석 요청 접수. 사례 확인 → 진행 중 분석 확인 → 토큰 검사 → 끝난 분석 교체 → PENDING INSERT
 
@@ -20,9 +20,9 @@
 
 **확인**
 
-1. 검사 순서(32~42행): 없음·삭제 404 → RESOLVED 409 → 진행 중 409 → 토큰 400. 순서가 바뀌면 같은 요청이 다른 코드를 받는다 (예: 진행 중 + 토큰 초과 → 409가 아니라 400)
-2. 39행 `isInProgress()`가 "막을지(409) / 교체할지"를 가르는 유일한 기준 → 3-1의 enum 정의와 함께 본다
-3. 토큰 검사(42행)가 **기존 분석 삭제(45~48행)보다 먼저** → 400이면 아무것도 지우지 않음. 삭제가 먼저였어도 롤백되긴 하지만, 순서 자체가 "실패한 요청은 아무것도 바꾸지 않는다"를 코드로 드러냄
+1. 검사 순서(34~44행): 없음·삭제 404 → RESOLVED 409 → 진행 중 409 → 토큰 400. 순서가 바뀌면 같은 요청이 다른 코드를 받는다 (예: 진행 중 + 토큰 초과 → 409가 아니라 400)
+2. 41행 `isInProgress()`가 "막을지(409) / 교체할지"를 가르는 유일한 기준 → 3-1의 enum 정의와 함께 본다
+3. 토큰 검사(44행)가 **기존 분석 삭제(47~50행)보다 먼저** → 400이면 아무것도 지우지 않음. 삭제가 먼저였어도 롤백되긴 하지만, 순서 자체가 "실패한 요청은 아무것도 바꾸지 않는다"를 코드로 드러냄
 
 **잘못되면**
 
@@ -36,7 +36,7 @@
 
 ### 1-2 · 필수
 
-- [ ] [`AnalysisWorker.java:133~149`][3] 후보 루프 + `:162` `invalidReason`
+- [ ] [`AnalysisWorker.java:183~199`][3] 후보 루프 + `:212` `invalidReason`
 
 **역할** — Qdrant 결과를 순서대로 돌며 MySQL에 있으면 사유를 붙여 저장 목록에 넣고, 없으면 로그만. 근거로 쓸 후보가 있는지로 최종 상태 결정
 
@@ -45,8 +45,8 @@
 **확인**
 
 1. `invalidReason`: 삭제 → 미해결 → 버전 순서, `return`으로 처음 걸린 하나만
-2. 137행 MySQL에 없는 id는 `continue` → 저장 안 하지만 **순위(`rank = i + 1`)는 Qdrant 순서 그대로** 유지 (저장된 순위에 빈 번호가 생김)
-3. 148행 `anyUsable`: 사유 NULL이 하나라도 있으면 CANDIDATES_READY. Qdrant가 0건이어도, 전부 걸러져도 NO_CANDIDATES
+2. 187행 MySQL에 없는 id는 `continue` → 저장 안 하지만 **순위(`rank = i + 1`)는 Qdrant 순서 그대로** 유지 (저장된 순위에 빈 번호가 생김)
+3. 198행 `anyUsable`: 사유 NULL이 하나라도 있으면 CANDIDATES_READY. Qdrant가 0건이어도, 전부 걸러져도 NO_CANDIDATES
 4. 버전 비교 대상은 Qdrant payload의 `sourceVersion`(벡터를 만든 버전)과 MySQL 현재 버전
 
 **잘못되면**
@@ -63,7 +63,7 @@
 
 ### 1-3 · 중요
 
-- [ ] [`AnalysisService.java:65`][7] `findById`
+- [ ] [`AnalysisService.java:76`][7] `findById`
 
 **역할** — 분석 조회. 대상 사례가 삭제됐으면 404
 
@@ -82,7 +82,7 @@
 
 ### 2-1 · 필수
 
-- [ ] [`AnalysisWorker.java:151`][10] `transactionTemplate` 블록
+- [ ] [`AnalysisWorker.java:201`][10] `transactionTemplate` 블록
 
 **역할** — 후보 전부 INSERT + 최종 상태(SEARCHING → CANDIDATES_READY/NO_CANDIDATES)를 한 트랜잭션으로
 
@@ -90,7 +90,7 @@
 
 **확인**
 
-1. 임베딩(123행)·Qdrant(125행)는 트랜잭션 밖, MySQL 쓰기만 이 블록 안
+1. 임베딩(173행)·Qdrant(175행)는 트랜잭션 밖, MySQL 쓰기만 이 블록 안
 2. 사이에 종료되면 후보도 상태도 없이 SEARCHING으로 남음 → 기동 시 PENDING → 처음부터 다시 (4-2)
 
 **잘못되면** — 따로 커밋하면 후보만 저장된 채 SEARCHING으로 남고, 재기동 후 다시 처리할 때 같은 후보 INSERT가 `uk_analysis_candidate` 위반 → FAILED
@@ -102,7 +102,7 @@
 
 ### 2-2 · 필수
 
-- [ ] [`AnalysisService.java:45~48`][11] 기존 분석 삭제 + [`AnalysisRepository.java:28`][12] `deleteNow`, [`AnalysisCandidateRepository.java:20`][13] `deleteByAnalysisIdNow`
+- [ ] [`AnalysisService.java:47~50`][11] 기존 분석 삭제 + [`AnalysisRepository.java:28`][12] `deleteNow`, [`AnalysisCandidateRepository.java:20`][13] `deleteByAnalysisIdNow`
 
 **역할** — 끝난 분석이 있으면 후보 → 분석 순서로 지우고 같은 트랜잭션에서 새 분석 INSERT
 
@@ -123,7 +123,7 @@
 
 ### 2-3 · 중요
 
-- [ ] [`AnalysisService.java:32`][15] `findByIdForUpdate` + Flyway V4 `uk_analysis_target_quality_case`
+- [ ] [`AnalysisService.java:34`][15] `findByIdForUpdate` + Flyway V4 `uk_analysis_target_quality_case`
 
 **역할** — 같은 사례 동시 요청을 사례 행 잠금으로 줄 세움. UNIQUE는 안전망
 
@@ -131,8 +131,8 @@
 
 **확인**
 
-1. 잠금 범위: 32행부터 트랜잭션 끝까지. 뒤 요청은 앞 요청 커밋 후 깨어나 39행에서 앞 요청의 PENDING을 보고 409
-2. 잠금을 쥔 채 토큰 검사(42행) → 토크나이저 첫 로딩이면 그동안 같은 사례의 resolve·수정·삭제도 대기 (resolve의 `checkDocumentLength`와 같은 구조)
+1. 잠금 범위: 34행부터 트랜잭션 끝까지. 뒤 요청은 앞 요청 커밋 후 깨어나 41행에서 앞 요청의 PENDING을 보고 409
+2. 잠금을 쥔 채 토큰 검사(44행) → 토크나이저 첫 로딩이면 그동안 같은 사례의 resolve·수정·삭제도 대기 (resolve의 `checkDocumentLength`와 같은 구조)
 3. 처리기는 이 잠금을 쓰지 않음 (사례를 읽기만 함)
 
 **잘못되면** — 잠금 없이 UNIQUE만 있으면 뒤 요청이 500 (잠금을 빼고 돌려 재현 확인함)
@@ -155,16 +155,16 @@
 
 ### 3-1 · 필수
 
-- [ ] [`AnalysisRepository.java:35`][17] `move` 및 `claim`(47)·`finish`(51)·`fail`(55)·`resetSearching`(60) + [`AnalysisStatus.java:16`][18] `isInProgress`
+- [ ] [`AnalysisRepository.java:35`][17] `move` 및 `claim`(49)·`finish`(53)·`fail`(57)·`resetInterrupted`(63) + [`AnalysisStatus.java:21`][18] `isInProgress`
 
-**역할** — 모든 상태 변경이 `where status = :from` 조건부 UPDATE. PENDING → SEARCHING → 끝난 상태
+**역할** — 모든 상태 변경이 `where status = :from` 조건부 UPDATE. PENDING → SEARCHING → CANDIDATES_READY(LLM 단계로 이어짐) 또는 NO_CANDIDATES·FAILED(끝)
 
 **LLD** — D4·C2·C4 / 확정안 §4 상태
 
 **확인**
 
-1. `finish`·`fail`은 SEARCHING일 때만 바뀜. `claim`은 바뀐 행이 1일 때만 내 것
-2. `isInProgress`(PENDING·SEARCHING)가 1-1의 409/교체 기준. 상태를 추가할 때(LLM 단계의 ANALYZING) 여기에 넣지 않으면 분석 중에 교체됨
+1. `finish`는 SEARCHING일 때만, `fail`은 호출한 단계의 상태(SEARCHING 또는 ANALYZING)일 때만 바뀜. `claim`은 바뀐 행이 1일 때만 내 것
+2. `isInProgress`(PENDING·SEARCHING·CANDIDATES_READY·ANALYZING)가 1-1의 409/교체 기준. CANDIDATES_READY는 이름과 달리 끝난 상태가 아니라 LLM 대기. 하나라도 빠지면 그 단계에서 재요청이 분석을 교체함
 3. `finish`의 반환값(바뀐 행 수)은 보지 않음 → 0건이어도 후보는 커밋됨. 단일 인스턴스에서는 SEARCHING이 다른 곳에서 바뀌지 않아 생기지 않는 경우
 
 **잘못되면** — 조건 없는 UPDATE면 늦게 끝난 실패 기록이 끝난 상태를 덮음
@@ -175,16 +175,16 @@
 
 ### 4-1 · 필수 (가장 먼저 권장)
 
-- [ ] [`AnalysisWorker.java:99`][19] `pollOnce`, `:114` `process`
+- [ ] [`AnalysisWorker.java:111`][19] `pollOnce`, `:164` `process`
 
-**역할** — PENDING 하나 선점 → 실행 시점 사례로 쿼리 텍스트 → 임베딩 → Qdrant → 1-2 → 2-1. 예외는 전부 FAILED, 재시도 없음
+**역할** — 검색 단계: PENDING 하나 선점 → 실행 시점 사례로 쿼리 텍스트 → 임베딩 → Qdrant → 1-2 → 2-1. 예외는 전부 FAILED, 재시도 없음
 
 **LLD** — R5·R6·R11·C1·C2 / LLD 2 §3 4~9번, §8
 
 **확인**
 
-1. 118행 `findWithRefsById`: 삭제된 사례도 읽는 쿼리 → 대상 삭제·해결을 확인하지 않고 진행 (R6). 연관 엔티티 `join fetch`라 트랜잭션 밖에서 텍스트 생성 가능
-2. 106행 catch가 `process` 전체를 감쌈 → 임베딩·Qdrant뿐 아니라 MySQL 오류도 FAILED. `fail` 자체가 실패하면 SEARCHING으로 남고 기동 시 복구
+1. 168행 `findWithRefsById`: 삭제된 사례도 읽는 쿼리 → 대상 삭제·해결을 확인하지 않고 진행 (R6). 연관 엔티티 `join fetch`라 트랜잭션 밖에서 텍스트 생성 가능
+2. 121행 catch가 `process`·`summarize` 전체를 감쌈 → 임베딩·Qdrant뿐 아니라 MySQL 오류도 FAILED. `fail` 자체가 실패하면 SEARCHING으로 남고 기동 시 복구
 3. 인덱싱 처리기와 달리 `executor.schedule` 재시도가 없음 → 실패 즉시 스레드가 다음 분석으로
 
 **잘못되면**
@@ -194,14 +194,14 @@
 
 **근거**
 
-- `AnalysisWorkerTest` 6개
+- `AnalysisWorkerTest` 중 검색 단계 테스트
 - [`19-analysis-worker.md`][6]
 
 ### 4-2 · 낮음
 
-- [ ] [`AnalysisWorker.java:70`][20] `start`, `:83` `recoverInterrupted`, `:88` `pollSafely`
+- [ ] [`AnalysisWorker.java:82`][20] `start`, `:95` `recoverInterrupted`, `:100` `pollSafely`
 
-**역할** — 기동 시 SEARCHING → PENDING 후 1초 주기 폴링
+**역할** — 기동 시 SEARCHING → PENDING(ANALYZING은 CANDIDATES_READY) 후 1초 주기 폴링
 
 **LLD** — C4·C5
 
@@ -221,7 +221,7 @@
 
 1. 잠금 범위는 텐서 생성 ~ `run`까지. 토큰화(`encode`)와 모델 로딩(`session()`)은 밖 → 토큰 검사(resolve·분석 요청)는 이 잠금을 기다리지 않음
 2. 로딩용 모니터(`this`, 85·105행)와 다른 객체 → 로딩 중이어도 계산 잠금과 엉키지 않음
-3. **기존 코드 영향**: `QualityCaseService.findSimilar`(184행)은 `@Transactional(readOnly = true)` 안에서 `embedQuery`(193행) → 잠금을 기다리는 동안 DB 커넥션을 쥠. 인덱싱 처리기도 이제 분석과 번갈아 계산
+3. **기존 코드 영향**: `QualityCaseService.findSimilar`(204행)은 `@Transactional(readOnly = true)` 안에서 `embedQuery`(213행) → 잠금을 기다리는 동안 DB 커넥션을 쥠. 인덱싱 처리기도 이제 분석과 번갈아 계산
 
 **잘못되면**
 
@@ -254,7 +254,7 @@
 
 ### 5-2 · 중요
 
-- [ ] [`EmbeddingClient.java:55`][24] `checkQueryLength` + [`AnalysisService.java:53`][25] `checkQueryLength`
+- [ ] [`EmbeddingClient.java:55`][24] `checkQueryLength` + [`AnalysisService.java:55`][25] `checkQueryLength`
 
 **역할** — 요청 시 쿼리 텍스트 토큰 수 검사. 초과 400, 토크나이저를 못 불러오면 503
 
@@ -295,31 +295,31 @@
 - 테스트 코드: 각 항목의 근거로만 사용
 
 <!-- 링크 -->
-[1]: ../../src/main/java/com/iot/project/Analysis/AnalysisService.java#L31
+[1]: ../../src/main/java/com/iot/project/Analysis/AnalysisService.java#L33
 [2]: ../diagrams/17-analysis-request.md
-[3]: ../../src/main/java/com/iot/project/Analysis/AnalysisWorker.java#L133-L149
+[3]: ../../src/main/java/com/iot/project/Analysis/AnalysisWorker.java#L183-L199
 [4]: ../../src/test/java/com/iot/project/Analysis/AnalysisWorkerTest.java#L82
 [5]: ../../src/test/java/com/iot/project/Analysis/AnalysisWorkerTest.java#L105
 [6]: ../diagrams/19-analysis-worker.md
-[7]: ../../src/main/java/com/iot/project/Analysis/AnalysisService.java#L65
+[7]: ../../src/main/java/com/iot/project/Analysis/AnalysisService.java#L76
 [8]: ../../src/test/java/com/iot/project/Analysis/AnalysisControllerTest.java#L173
 [9]: ../diagrams/18-analysis-read.md
-[10]: ../../src/main/java/com/iot/project/Analysis/AnalysisWorker.java#L151
-[11]: ../../src/main/java/com/iot/project/Analysis/AnalysisService.java#L45-L48
+[10]: ../../src/main/java/com/iot/project/Analysis/AnalysisWorker.java#L201
+[11]: ../../src/main/java/com/iot/project/Analysis/AnalysisService.java#L47-L50
 [12]: ../../src/main/java/com/iot/project/Analysis/AnalysisRepository.java#L28
 [13]: ../../src/main/java/com/iot/project/AnalysisCandidate/AnalysisCandidateRepository.java#L20
 [14]: ../../src/test/java/com/iot/project/Analysis/AnalysisControllerTest.java#L114
-[15]: ../../src/main/java/com/iot/project/Analysis/AnalysisService.java#L32
+[15]: ../../src/main/java/com/iot/project/Analysis/AnalysisService.java#L34
 [16]: ../../src/main/resources/db/migration/V4__analysis_lld2.sql
 [17]: ../../src/main/java/com/iot/project/Analysis/AnalysisRepository.java#L35
-[18]: ../../src/main/java/com/iot/project/Analysis/AnalysisStatus.java#L16
-[19]: ../../src/main/java/com/iot/project/Analysis/AnalysisWorker.java#L99
-[20]: ../../src/main/java/com/iot/project/Analysis/AnalysisWorker.java#L70
+[18]: ../../src/main/java/com/iot/project/Analysis/AnalysisStatus.java#L21
+[19]: ../../src/main/java/com/iot/project/Analysis/AnalysisWorker.java#L111
+[20]: ../../src/main/java/com/iot/project/Analysis/AnalysisWorker.java#L82
 [21]: ../../src/test/java/com/iot/project/Analysis/AnalysisWorkerTest.java#L148
 [22]: ../../src/main/java/com/iot/project/embedding/EmbeddingClient.java#L71
 [23]: ../../src/main/java/com/iot/project/qdrant/QdrantClient.java#L34-L37
 [24]: ../../src/main/java/com/iot/project/embedding/EmbeddingClient.java#L55
-[25]: ../../src/main/java/com/iot/project/Analysis/AnalysisService.java#L53
+[25]: ../../src/main/java/com/iot/project/Analysis/AnalysisService.java#L55
 [26]: ../../src/test/java/com/iot/project/Analysis/AnalysisControllerTest.java#L130
 [27]: ../../src/main/java/com/iot/project/Analysis/AnalysisAlreadyRequestedException.java#L10
 [28]: ../../src/test/java/com/iot/project/Analysis/AnalysisControllerTest.java#L103

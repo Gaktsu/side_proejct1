@@ -41,7 +41,7 @@
 
 ### 2-1 · 필수
 
-- [ ] [`QualityCaseService.java:170`][5] `resolve` + `:181` `checkDocumentLength`
+- [ ] [`QualityCaseService.java:173`][5] `resolve` + `:189` `checkDocumentLength`
 
 **역할** — RESOLVED 전환 + `source_version`+1 + `indexing_job`(PENDING/WAITING)을 한 트랜잭션으로 기록하고 바로 200
 
@@ -49,9 +49,9 @@
 
 **확인**
 
-1. 171행 `getQualityCaseForUpdate`(행 잠금)가 동시 resolve를 줄 세운다 → 뒤 요청은 앞 커밋 후 172행에서 RESOLVED를 보고 409
-2. 토큰 검사(176행)가 job 저장(177행)보다 먼저, 같은 트랜잭션 안. 초과면 예외 → 상태·버전 변경도 롤백. 비동기 처리 중에 초과가 나면 "해결됐는데 영영 검색 안 됨"이 되므로 동기로 앞당긴 것(180행 주석)
-3. 184~188행: 토큰 초과(400)와 토크나이저 자체 실패(503 `TokenCheckUnavailableException`)를 나눈다. 모델 파일이 없어도 resolve가 500이 아니라 503
+1. 174행 `getQualityCaseForUpdate`(행 잠금)가 동시 resolve를 줄 세운다 → 뒤 요청은 앞 커밋 후 175행에서 RESOLVED를 보고 409
+2. 토큰 검사(184행)가 job 저장(185행)보다 먼저, 같은 트랜잭션 안. 초과면 예외 → 상태·버전 변경도 롤백. 비동기 처리 중에 초과가 나면 "해결됐는데 영영 검색 안 됨"이 되므로 동기로 앞당긴 것(188행 주석)
+3. 192~196행: 토큰 초과(400)와 토크나이저 자체 실패(503 `TokenCheckUnavailableException`)를 나눈다. 모델 파일이 없어도 resolve가 500이 아니라 503
 4. 이 메서드는 임베딩을 하지 않는다 → 응답 시간에 임베딩(수 초)이 들어가지 않음. 단, 토크나이저 첫 로딩은 잠금을 쥔 채 일어난다
 5. `ChangeRequestService.approve`도 이 메서드를 같은 트랜잭션으로 부른다 (로그인·승인 체크리스트 2-1)
 
@@ -69,7 +69,7 @@
 
 ### 2-2 · 필수
 
-- [ ] [`QualityCaseService.java:92`][10] `update`의 RESOLVED 분기(109~119행)
+- [ ] [`QualityCaseService.java:95`][10] `update`의 RESOLVED 분기(112~122행)
 
 **역할** — RESOLVED 수정은 상태를 유지하고, 직전 값을 `quality_case_revision`에 남긴 뒤 새 버전 + 새 job
 
@@ -77,10 +77,10 @@
 
 **확인**
 
-1. 113행 revision 저장이 114행 `revise`(값 교체·버전+1)보다 **먼저** → 바뀌기 전 값과 바뀌기 전 버전이 들어간다
-2. 토큰 검사(118행) → job 저장(119행) 순서는 resolve와 같음. 실패하면 revision까지 롤백
-3. 109행 `requireApprover`는 로그인 도입 때 추가된 권한 검사(로그인·승인 체크리스트 1-2)
-4. revision의 UNIQUE(사례, version)(V2 45행)가 같은 버전 이력이 두 번 쌓이는 것을 막는 안전망. 행 잠금(93행)으로 실제로는 걸리지 않음
+1. 116행 revision 저장이 117행 `revise`(값 교체·버전+1)보다 **먼저** → 바뀌기 전 값과 바뀌기 전 버전이 들어간다
+2. 토큰 검사(121행) → job 저장(122행) 순서는 resolve와 같음. 실패하면 revision까지 롤백
+3. 112행 `requireApprover`는 로그인 도입 때 추가된 권한 검사(로그인·승인 체크리스트 1-2)
+4. revision의 UNIQUE(사례, version)(V2 45행)가 같은 버전 이력이 두 번 쌓이는 것을 막는 안전망. 행 잠금(96행)으로 실제로는 걸리지 않음
 
 **잘못되면**
 
@@ -204,19 +204,19 @@
 - [`QualityCaseRevision.java`][25], [`QualityCaseRevisionResponse.java`][26], `GET /{id}/revisions`: 복사·조회만
 - [`EmbeddingClient.java`][27]: 이전 검토(임베딩 통합 때) 대상. `embedLock`(71행) 영향은 LLD 2 체크리스트 4-3 참고
 - [`QualityCaseDocument.java`][28]: 텍스트 조립, `QualityCaseDocumentTest`로 확인
-- `findSimilar`(195행): 디버그·측정용, LLD 2 체크리스트에서 같은 MySQL 대조를 이미 다룸
+- `findSimilar`(204행): 디버그·측정용, LLD 2 체크리스트에서 같은 MySQL 대조를 이미 다룸
 
 <!-- 링크 -->
 [1]: ../../src/main/java/com/iot/project/IndexingJob/IndexingWorker.java#L133
 [2]: ../../src/test/java/com/iot/project/IndexingJob/IndexingWorkerTest.java#L113
 [3]: ../../src/test/java/com/iot/project/IndexingJob/IndexingWorkerTest.java#L125
 [4]: ../diagrams/13-indexing-worker.md
-[5]: ../../src/main/java/com/iot/project/QualityCase/QualityCaseService.java#L170
+[5]: ../../src/main/java/com/iot/project/QualityCase/QualityCaseService.java#L173
 [6]: ../../src/test/java/com/iot/project/QualityCase/QualityCaseResolveTest.java#L115
 [7]: ../../src/test/java/com/iot/project/QualityCase/QualityCaseResolveTest.java#L158
 [8]: ../../src/test/java/com/iot/project/QualityCase/QualityCaseResolveConcurrencyTest.java#L56
 [9]: ../diagrams/11-quality-case-resolve.md
-[10]: ../../src/main/java/com/iot/project/QualityCase/QualityCaseService.java#L92
+[10]: ../../src/main/java/com/iot/project/QualityCase/QualityCaseService.java#L95
 [11]: ../../src/test/java/com/iot/project/QualityCase/QualityCaseResolveTest.java#L167
 [12]: ../diagrams/08-quality-case-update.md
 [13]: ../../src/main/resources/db/migration/V2__indexing_job_and_revision.sql
