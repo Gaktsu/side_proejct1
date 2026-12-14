@@ -43,8 +43,5 @@ out/
 !src/main/resources/db/migration/*.sql
 
 quality_retrieval_benchmark_v*/
-### Docker ###
-Dockerfile
-.dockerignore
-compose.yaml
 .venv/
+ollama-models/
