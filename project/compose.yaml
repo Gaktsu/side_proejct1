@@ -1,0 +1,70 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: iot_system
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      TZ: Asia/Seoul
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  quality-app:
+    build: .
+    image: quality-system:v1
+    depends_on:
+      mysql:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/iot_system?serverTimezone=Asia/Seoul"
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      QDRANT_URL: http://qdrant:6333
+      EMBEDDING_MODEL_DIR: /models/pixie-rune
+      LLM_URL: http://ollama:11434 # 분석 LLM (로컬 Ollama 서비스)
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY} # 시연용 테스트 사례 자동 작성 (.env)
+      APP_USERS_PASSWORD: ${APP_USERS_PASSWORD:-1234} # 가상 사용자 비밀번호
+    volumes:
+      # 호스트의 임베딩 모델 폴더(scripts/export_pixie_onnx.py로 생성). sudo docker면 ~가 /root가 되므로 절대 경로로
+      - ${EMBEDDING_MODEL_HOST_DIR:?EMBEDDING_MODEL_HOST_DIR를 .env에 지정}:/models/pixie-rune:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  frontend:
+    build: ./frontend
+    image: quality-frontend:v1
+    depends_on:
+      - quality-app
+    ports:
+      - "127.0.0.1:3000:80" # 화면: http://localhost:3000
+
+  ollama:
+    image: ollama/ollama:0.40.19
+    volumes:
+      # 모델(exaone3.5:2.4b) 저장 위치. 미지정이면 ./ollama-models, 받기: docker compose exec ollama ollama pull exaone3.5:2.4b
+      - ${OLLAMA_MODELS_DIR:-./ollama-models}:/root/.ollama/models
+    ports:
+      - "127.0.0.1:11434:11434"
+
+  qdrant:
+    image: qdrant/qdrant:v1.19.1
+    ports:
+      - "127.0.0.1:6333:6333" # REST + 대시보드
+      - "127.0.0.1:6334:6334" # gRPC
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+volumes:
+  mysql_data:
+  qdrant_data:
